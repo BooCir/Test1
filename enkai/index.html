@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宴会の仕込み計画</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #202820;
+    --subtle: #536052;
+    --green: #234637;
+    --paper: #f6f4ec;
+    --border: #d9ded3;
+    font-family: system-ui, "Hiragino Sans", "Yu Gothic", sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  header { background: var(--green); color: #fffdf5; }
+  .wrap { width: min(1120px, 100% - 36px); margin-inline: auto; }
+  header .wrap { padding-block: 34px 38px; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: clamp(1.85rem, 5vw, 3rem); letter-spacing: .04em; }
+  header p { margin-top: 8px; color: #e0eadc; line-height: 1.65; }
+  main { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; padding-block: 24px 40px; align-items: start; }
+  .card { background: #fffefa; border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+  h2 { font-size: 1.23rem; }
+  .fields, .results { display: grid; gap: 18px; min-width: 0; }
+  label, legend { display: block; margin-bottom: 6px; font-weight: 700; }
+  input, select { width: 100%; min-width: 0; min-height: 44px; border: 1px solid #a5b1a4; border-radius: 8px; padding: 8px 10px; background: white; color: inherit; font: inherit; }
+  input[type=range] { padding: 0; margin: 0; accent-color: var(--green); }
+  :focus-visible { outline: 3px solid #ae6418; outline-offset: 3px; }
+  .range-labels { display: flex; justify-content: space-between; }
+  .note, .range-labels { color: var(--subtle); font-size: .83rem; line-height: 1.65; }
+  details { border-top: 1px solid var(--border); padding-top: 12px; }
+  summary { cursor: pointer; font-weight: 700; padding-block: 6px; }
+  details .note { margin-block: 6px 12px; }
+  fieldset { padding: 0; border: 0; margin: 0 0 12px; min-width: 0; }
+  fieldset:last-child { margin-bottom: 0; }
+  fieldset label { font-weight: 500; font-size: .83rem; }
+  .rule { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .deadline { background: #faf1dd; border-color: #e7d5ad; }
+  .deadlines { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .deadline-item { background: #fffaf0; border-radius: 9px; padding: 10px; }
+  .deadline-item h3 { font-size: .85rem; }
+  .deadline-item p { font-weight: 750; margin-top: 5px; line-height: 1.5; }
+  .deadline-item time { display: inline-block; }
+  .deadline-item .past { color: #9b3420; font-size: .78rem; display: block; }
+  .deadline .note { margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 10px 5px; border-bottom: 1px solid var(--border); }
+  thead th { color: var(--subtle); font-size: .79rem; }
+  tbody th { font-weight: 650; }
+  th:last-child, td:last-child { text-align: right; }
+  td:last-child { font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .prep .note { margin-top: 12px; }
+  .error { color: #9b3420; font-size: .88rem; }
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 420px) {
+    .card { padding: 15px; }
+    .deadlines { grid-template-columns: 1fr; }
+    .deadline-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .deadline-item p { margin: 0; text-align: right; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>宴会の仕込み計画</h1>
+    <p>予約内容から、食材の仕込み量と卸への発注締め切りを確認できます。</p>
+  </div>
+</header>
+<main class="wrap">
+  <form class="card fields" aria-labelledby="booking" id="booking-form">
+    <h2 id="booking">予約内容</h2>
+    <div>
+      <label for="event-date">宴会日</label>
+      <input type="date" id="event-date" min="1900-01-01" max="9999-12-31" required>
+    </div>
+    <div>
+      <label for="guests">人数（名）</label>
+      <input type="number" id="guests" min="1" max="300" value="30" required>
+      <input type="range" id="guest-slider" min="1" max="300" value="30" aria-label="人数を調整（名）">
+      <div class="range-labels" aria-hidden="true"><span>1名</span><span>300名</span></div>
+    </div>
+    <div>
+      <label for="course">コース</label>
+      <select id="course">
+        <option value="standard">定番コース</option>
+        <option value="seafood">海鮮コース</option>
+        <option value="vegetable">野菜コース</option>
+      </select>
+    </div>
+    <details>
+      <summary>卸ごとの発注条件を変更</summary>
+      <p class="note">初期値は例です。取引先のリードタイムと締切時刻に合わせてください。</p>
+      <div id="supplier-rules"></div>
+    </details>
+    <p id="input-error" class="error" role="status" hidden></p>
+  </form>
+
+  <div class="results">
+    <section class="card deadline" aria-labelledby="deadline-title">
+      <div class="section-head">
+        <h2 id="deadline-title">発注締め切り</h2>
+        <span class="note" id="event-summary"></span>
+      </div>
+      <div id="deadlines" class="deadlines"></div>
+      <p class="note">宴会日を起点に、月〜金を営業日として逆算します。祝日や卸の臨時休業は取引先にご確認ください。時刻は日本時間です。</p>
+    </section>
+    <section class="card prep" aria-labelledby="prep-title">
+      <div class="section-head">
+        <h2 id="prep-title">食材ごとの仕込み量</h2>
+        <span class="note" id="prep-summary" aria-live="polite"></span>
+      </div>
+      <table>
+        <thead>
+          <tr><th scope="col">食材</th><th scope="col">1名あたり</th><th scope="col">合計目安</th></tr>
+        </thead>
+        <tbody id="ingredients"></tbody>
+      </table>
+      <p class="note">コース例の分量を人数倍した、下処理後の重量です。発注量は歩留まりや在庫に合わせて調整してください。</p>
+    </section>
+  </div>
+</main>
+<script>
+  const suppliers = {
+    produce: { name: '青果卸', days: 1, time: '15:00' },
+    fresh: { name: '精肉・鮮魚卸', days: 2, time: '12:00' },
+    dry: { name: '米・乾物ほか卸', days: 3, time: '16:00' },
+  };
+
+  const courses = {
+    standard: [
+      ['鶏もも肉', 150, 'fresh'], ['豚ロース', 80, 'fresh'],
+      ['キャベツ', 70, 'produce'], ['玉ねぎ', 50, 'produce'],
+      ['じゃがいも', 70, 'produce'], ['米（生）', 75, 'dry'],
+    ],
+    seafood: [
+      ['白身魚', 120, 'fresh'], ['むきえび', 70, 'fresh'],
+      ['いか', 60, 'fresh'], ['大根', 60, 'produce'],
+      ['きゅうり', 40, 'produce'], ['米（生）', 80, 'dry'],
+    ],
+    vegetable: [
+      ['木綿豆腐', 120, 'dry'], ['レンズ豆（乾燥）', 45, 'dry'],
+      ['かぼちゃ', 80, 'produce'], ['なす', 70, 'produce'],
+      ['しめじ', 50, 'produce'], ['米（生）', 75, 'dry'],
+    ],
+  };
+
+  const form = document.querySelector('#booking-form');
+  const eventDate = document.querySelector('#event-date');
+  const guests = document.querySelector('#guests');
+  const slider = document.querySelector('#guest-slider');
+  const course = document.querySelector('#course');
+  const eventSummary = document.querySelector('#event-summary');
+  const prepSummary = document.querySelector('#prep-summary');
+  const ingredientRows = document.querySelector('#ingredients');
+  const deadlineCards = document.querySelector('#deadlines');
+  const error = document.querySelector('#input-error');
+  const dateLabel = new Intl.DateTimeFormat('ja-JP', {
+    year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'UTC',
+  });
+  const japanDate = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Tokyo',
+  });
+  const quantity = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 3 });
+
+  document.querySelector('#supplier-rules').innerHTML = Object.entries(suppliers).map(([key, supplier]) => `
+    <fieldset>
+      <legend>${supplier.name}</legend>
+      <div class="rule">
+        <div><label for="${key}-days">何営業日前</label>
+        <input type="number" id="${key}-days" min="1" max="30" value="${supplier.days}" required></div>
+        <div><label for="${key}-time">締切時刻</label>
+        <input type="time" id="${key}-time" value="${supplier.time}" required></div>
+      </div>
+    </fieldset>
+  `).join('');
+
+  function subtractBusinessDays(date, days) {
+    const result = new Date(date);
+    while (days > 0) {
+      result.setUTCDate(result.getUTCDate() - 1);
+      const weekday = result.getUTCDay();
+      if (weekday !== 0 && weekday !== 6) days--;
+    }
+    return result;
+  }
+
+  function formatWeight(grams) {
+    return grams >= 1000 ? `${quantity.format(grams / 1000)} kg` : `${quantity.format(grams)} g`;
+  }
+
+  function render() {
+    const selectedIngredients = courses[course.value];
+    const countValid = guests.validity.valid;
+    const count = guests.valueAsNumber;
+    if (countValid) slider.value = guests.value;
+
+    prepSummary.textContent = countValid ? `${course.selectedOptions[0].text} ／ ${count}名` : '人数を入力してください';
+    ingredientRows.innerHTML = selectedIngredients.map(([name, grams]) => `
+      <tr><th scope="row">${name}</th><td>${formatWeight(grams)}</td>
+      <td>${countValid ? formatWeight(grams * count) : '—'}</td></tr>
+    `).join('');
+
+    const date = eventDate.validity.valid ? eventDate.valueAsDate : null;
+    eventSummary.textContent = date ? `宴会日 ${dateLabel.format(date)}` : '宴会日を選択してください';
+    const activeSuppliers = [...new Set(selectedIngredients.map(([, , supplier]) => supplier))];
+    const now = Date.now();
+    deadlineCards.innerHTML = activeSuppliers.map(key => {
+      const days = document.getElementById(`${key}-days`);
+      const time = document.getElementById(`${key}-time`);
+      let deadlineText = '—';
+      if (date && days.validity.valid && time.validity.valid) {
+        const deadline = subtractBusinessDays(date, days.valueAsNumber);
+        const localDate = deadline.toISOString().slice(0, 10);
+        const instant = `${localDate}T${time.value}:00+09:00`;
+        deadlineText = `<time datetime="${instant}">${dateLabel.format(deadline)} <span>${time.value}</span></time>`;
+        if (Date.parse(instant) < now) deadlineText += '<span class="past">締切を過ぎています</span>';
+      }
+      return `<article class="deadline-item"><h3>${suppliers[key].name}</h3><p>${deadlineText}</p></article>`;
+    }).join('');
+
+    error.textContent = !countValid ? '人数は1〜300の整数で入力してください。'
+      : form.querySelector('#supplier-rules :invalid') ? '発注条件は1〜30営業日前と締切時刻を入力してください。'
+      : '';
+    error.hidden = !error.textContent;
+  }
+
+  const defaultDate = new Date(`${japanDate.format(new Date())}T00:00:00Z`);
+  defaultDate.setUTCDate(defaultDate.getUTCDate() + 7);
+  eventDate.valueAsDate = defaultDate;
+  form.addEventListener('submit', event => event.preventDefault());
+  form.addEventListener('input', event => {
+    if (event.target === slider) guests.value = slider.value;
+    render();
+  });
+  render();
+</script>
+</body>
+</html>
